@@ -1397,7 +1397,7 @@ function isCreator(e,r){
 function awakenCreator(e,r){
  if(r.mode==='depth'&&!r.training&&!e.awakened){const p=r.p;p.hp=Math.min(p.maxHp,p.hp+p.maxHp*.20);}
  e.awakened=true;
- e.awakenedAt=r.time;
+ e.awakenedAt=r.time;delete e.normalEngagedAt;
  const power=estimateCombatPower(r);
  const difficulty=LG(adaptiveDifficulty(r));
  const target=Math.max(power.dps+LG(42)+difficulty,power.burst+LG(10))+trialAdaptivePremium(r);
@@ -1417,7 +1417,18 @@ function awakenCreator(e,r){
  for(let i=0;i<32;i++)particle(e.x,e.y,i%2?'#ffe091':'#bf75ff');
  toast('創滅神ゼロスが降臨した！');showRunStory(r,'phase2','play');
 }
-function hit(e,amount){if(state==="storyScene"||run.eclipse||e.dead||(e.awakened&&run.time-e.awakenedAt<.8)||!enemyInCombatView(e))return;let p=run.p,crit=(run.training?trainingRandom(run.training):Math.random())<Math.min(.95,p.s.crit+p.up.crit*.08);let v=amount+LG(crit?(p.s.critMult+p.up.critPower*.6*(p.s.trialCrit||1)):1);if(e.boss)v+=LG(1+(p.s.bossPower||0));if(enemyRatio(e)<=.30)v+=LG(1+(p.s.executePower||0));if(run.mode==='depth'&&e.boss&&!run.training){run.depthBossRawPeak=Math.max(run.depthBossRawPeak??-Infinity,v);v=endlessBossOpeningDamage(run,e,v);if(v===-Infinity)return;}if(run.depthBreakthrough)breakthroughHit(run,e,v);if(run.training){let t=run.training;t.total=logAdd(t.total,v);t.hits++;if(crit)t.crits++;}else e.hpLog=logSubtract(e.hpLog,v);e.hit=.10;run.peak=Math.max(run.peak,v);if(save.options.damage){if(run.texts.length>=240)run.texts.shift();let lane=0;const occupied=new Set(run.texts.filter(t=>t.enemy===e&&t.life>.35).map(t=>t.lane));while(occupied.has(lane)&&lane<8)lane++;run.texts.push({enemy:e,lane,life:.9,max:.9,text:logFmt(v),crit,mega:v>=15});}if(crit&&save.options.effects&&run.fx.length<240)run.fx.push({kind:"critSpark",x:e.x,y:e.y,r:Math.min(30,e.r+5),life:.22,max:.22,color:"#ffe3a0"});if(e.hpLog===-Infinity){if(isCreator(e,run)&&!e.awakened){creatorFall(e,run);return;}jobCritLoot(e,crit);kill(e)}}
+// Normal exploration: cumulative damage budget per boss phase, independent of player stats.
+function normalBossTempoDamage(r,e,v){
+ if(r.mode!=='normal'||r.training||r.lesson||!e.boss)return v;
+ if(!Number.isFinite(e.normalEngagedAt))e.normalEngagedAt=r.time;
+ const duration=e.secret?8:e.finalBoss?5:3;
+ const elapsed=Math.max(0,r.time-e.normalEngagedAt);
+ if(elapsed>=duration)return v;
+ const opening=.10, allowed=opening+(1-opening)*elapsed/duration;
+ const remaining=enemyRatio(e)-(1-allowed);
+ return remaining<=1e-9?-Infinity:Math.min(v,e.maxHpLog+LG(remaining));
+}
+function hit(e,amount){if(state==="storyScene"||run.eclipse||e.dead||(e.awakened&&run.time-e.awakenedAt<.8)||!enemyInCombatView(e))return;let p=run.p,crit=(run.training?trainingRandom(run.training):Math.random())<Math.min(.95,p.s.crit+p.up.crit*.08);let v=amount+LG(crit?(p.s.critMult+p.up.critPower*.6*(p.s.trialCrit||1)):1);if(e.boss)v+=LG(1+(p.s.bossPower||0));if(enemyRatio(e)<=.30)v+=LG(1+(p.s.executePower||0));if(run.mode==='depth'&&e.boss&&!run.training){run.depthBossRawPeak=Math.max(run.depthBossRawPeak??-Infinity,v);v=endlessBossOpeningDamage(run,e,v);if(v===-Infinity)return;}if(run.mode==='normal'&&e.boss){v=normalBossTempoDamage(run,e,v);if(v===-Infinity)return;}if(run.depthBreakthrough)breakthroughHit(run,e,v);if(run.training){let t=run.training;t.total=logAdd(t.total,v);t.hits++;if(crit)t.crits++;}else e.hpLog=logSubtract(e.hpLog,v);e.hit=.10;run.peak=Math.max(run.peak,v);if(save.options.damage){if(run.texts.length>=240)run.texts.shift();let lane=0;const occupied=new Set(run.texts.filter(t=>t.enemy===e&&t.life>.35).map(t=>t.lane));while(occupied.has(lane)&&lane<8)lane++;run.texts.push({enemy:e,lane,life:.9,max:.9,text:logFmt(v),crit,mega:v>=15});}if(crit&&save.options.effects&&run.fx.length<240)run.fx.push({kind:"critSpark",x:e.x,y:e.y,r:Math.min(30,e.r+5),life:.22,max:.22,color:"#ffe3a0"});if(e.hpLog===-Infinity){if(isCreator(e,run)&&!e.awakened){creatorFall(e,run);return;}jobCritLoot(e,crit);kill(e)}}
 function nearest(x,y,n=1){const targets=[];for(const e of run.ents){if(e.dead||!enemyInCombatView(e))continue;const d=(e.x-x)**2+(e.y-y)**2;let j=targets.length;if(j>=n&&d>=targets[j-1].d)continue;while(j>0&&targets[j-1].d>d)j--;targets.splice(j,0,{e,d});if(targets.length>n)targets.pop()}return targets.map(t=>t.e)}
 function shoot(angle,dmg,k,l,target=null){let p=run.p,w=weapons[k],speed=w.pattern==='pierce'?460:390;run.shots.push({x:p.x,y:p.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,dmg,kind:w.pattern==='pierce'?'blade':'bolt',element:w.element,homing:w.pattern==='shot'?target:null,life:Math.min(2.2,w.range/speed+.35),hits:new Set(),pierce:w.pattern==='pierce'?3+Math.floor(l/2)+(w.tier===1?2:0):k==='e_bolt'?2:1})}
 function effect(kind,x,y,element,r=0,extra={}){if(!save.options.effects||run.fx.length>=320)return;run.fx.push({kind,x,y,r,life:.35,max:.35,color:elementColors[element],element,playerAttack:true,...extra})}
