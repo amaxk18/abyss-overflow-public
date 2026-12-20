@@ -1218,9 +1218,10 @@ function bossSiege(r){
  if(r.lesson||r.training)return;
  const b=r.ents.find(e=>e.boss&&!e.dead);if(!b){for(const e of r.ents)if(e.guard)e.dead=true;r.siegeActive=false;return;}
  if(r.siegeActive)return;r.siegeActive=true;
- const mobs=r.ents.filter(e=>!e.boss&&!e.guard&&!e.dead);const keep=Math.floor(mobs.length*(b.finalBoss?.25:.5));for(const e of mobs.slice(keep))e.dead=true;
+ for(const e of r.ents)if(!e.boss&&!e.guard)e.dead=true;
+ r.spawn=0;
  const p=r.p, cx=(p.x+b.x)/2,cy=(p.y+b.y)/2,rad=Math.max(155,Math.hypot(b.x-p.x,b.y-p.y)/2+65),count=Math.min(48,Math.ceil(TAU*rad/38));
- for(let i=0;i<count;i++){spawnEnemy(false,false,false);const e=r.ents.at(-1),a=i*TAU/count;e.guard=true;e.name='奈落の守衛';e.x=cx+Math.cos(a)*rad;e.y=cy+Math.sin(a)*rad;e.r=19;e.speed=0;e.hpLog=e.maxHpLog=Math.max(damage()+LG(4),Math.min(e.hpLog+LG(12),damage()+LG(b.finalBoss?18:10)));e.atk*=.5;e.color='#b9b1a2';}
+ for(let i=0;i<count;i++){spawnEnemy(false,false,false);const e=r.ents.at(-1),a=i*TAU/count;e.guard=true;e.name='奈落の守衛';e.x=cx+Math.cos(a)*rad;e.y=cy+Math.sin(a)*rad;e.r=19;e.speed=0;e.hpLog=e.maxHpLog=b.maxHpLog;e.atk*=.5;e.color='#b9b1a2';}
 }
 function spawnChest(vault=false){let r=run;if(r.mode==='survival'||r.mode==='depth')r.chests=r.chests.filter(c=>dist(c,r.p)<=1800);if(r.chests.length>=12)return;let a=rand(0,TAU),d=rand(100,205);r.chests.push({x:r.p.x+Math.cos(a)*d,y:r.p.y+Math.sin(a)*d,vault});}
 function openChest(c){let r=run,d=lootDepth();if(r.lesson){const item={id:'lesson-sword',slot:'weapon',r:1,power:20,mods:[{name:'猛攻',roll:1}],base:'旅人の短剣',name:'旅人の短剣',depth:1,refine:0,awake:0,breaks:0,locked:false};drop(c.x,c.y,'item',item);c.dead=true;toast('練習用装備を回収しよう');return;}let count=(c.vault?2:1)*(r.mode==='farm'?2:1);for(let i=0;i<count;i++)drop(c.x+i*15,c.y,'item',makeItem(d,true));drop(c.x,c.y+10,'gold',Math.ceil(40*1.28**Math.min(400,r.depth-1)*Math.sqrt(r.scale)));c.dead=true;toast(c.vault?'宝物庫の宝箱を開封！':'宝箱を開封！');beep(820,.14,.06)}
@@ -1376,6 +1377,7 @@ function awakenCreator(e,r){
  const target=Math.max(power.dps+LG(42)+difficulty,power.burst+LG(10))+trialAdaptivePremium(r);
  e.maxHpLog=Math.max(e.maxHpLog+LG(1.8),Number.isFinite(target)?target:-Infinity,r.mode==='depth'?endlessBossHpFloor(r,true):-Infinity);if(r.mode==='depth')delete e.depthEngagedAt;
  e.hpLog=e.maxHpLog;
+ for(const guard of r.ents)if(guard.guard&&!guard.dead){guard.hpLog+=e.maxHpLog-guard.maxHpLog;guard.maxHpLog=e.maxHpLog;}
  const hp=r.p.maxHp;
  e.atk=Math.max(e.atk,Math.min(e.atk*1.35,hp*.30),hp*.20);
  e.speed*=1.18;
