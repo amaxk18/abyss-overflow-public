@@ -1107,7 +1107,7 @@ function heroMitigation(p,r){
 }
 function normalIncoming(e,r,base,hazard=false){
  if(r.mode==='nightmare'&&!r.training&&!r.lesson)return trialIncoming(r,e,base);
- if(depthFarmFixed(r)){const p=r.p,cap=e.boss?(e.awakened?.45:.35):e.elite?.18:.12;return Math.min(Math.max(0,base),p.maxHp*cap)*heroMitigation(p,r);}
+ if(depthFarmFixed(r)){if(base<=0)return 0;const p=r.p,{cap,floor}=depthFarmPressure(r.depth,e);return Math.min(Math.max(base,p.maxHp*floor),p.maxHp*cap)*heroMitigation(p,r);}
  if(r.mode==='normal'&&!r.training&&!r.lesson&&r.dungeon.id>0){
   if(base<=0)return 0;
   const step=r.dungeon.id-1,p=r.p;
@@ -1162,14 +1162,23 @@ const DEPTH_CLEAR_HP_MULT=1.55; // Only after defeating a breakthrough boss; ini
 function transcendDepthRelief(r){const rank=depthAscRank(r);if(r.mode!=='depth'||r.training||rank<=0)return 0;const end=120+10*Math.max(0,rank-1),t=clamp((r.depth-20)/(end-20),0,1);return Math.min(2,0.9+0.25*rank)*(1-t*t*(3-2*t));}
 function depthFarmCurve(d){
  const n=Math.max(0,(Number(d)||1)-1);
- return 2.6+.16*Math.min(39,n)+.20*Math.min(80,Math.max(0,n-39))+.11*Math.max(0,n-119);
+ // Leave depths 1–20 unchanged, then introduce a steeper deep-end curve.
+ const deep=Math.max(0,n-19);
+ const premium=.04*Math.min(20,deep)+.10*Math.min(40,Math.max(0,deep-20))+.08*Math.min(40,Math.max(0,deep-60))+.035*Math.max(0,deep-100);
+ return 2.6+.16*Math.min(39,n)+.20*Math.min(80,Math.max(0,n-39))+.11*Math.max(0,n-119)+premium;
 }
 function depthFarmQuality(d){
  const n=Math.max(0,(Number(d)||1)-1),q=Math.log2(1+n/20);
  return {rarity:1+Math.min(2,.35*q),special:1+Math.min(1,.18*q),affix:1+Math.min(.5,.08*q),extra:Math.min(.55,.12+.08*q),drop:1.5+Math.min(1.5,.30*q),xp:2.5+Math.min(2,.30*q),loot:Math.floor(n/5),soul:1+Math.min(3,.35*q)};
 }
 function depthFarmFixed(r){return r.mode==='depth'&&!r.training&&!!r.depthBreakthrough?.fixedCurve;}
-function depthFarmAttack(d,base){return base*Math.pow(10,Math.min(275,.026*Math.max(0,d-1)));}
+function depthFarmAttack(d,base){return base*Math.pow(10,Math.min(275,.026*Math.max(0,d-1)+.012*Math.max(0,d-20)));}
+function depthFarmPressure(d,e){
+ const t=clamp((d-40)/40,0,1),deep=clamp((d-80)/80,0,1);
+ const cap=e.boss?(e.awakened?.45+.10*t+.10*deep:.35+.13*t+.07*deep):e.elite?.18+.09*t+.05*deep:.12+.06*t+.04*deep;
+ const floor=(e.boss?(e.awakened?.30:.22):e.elite?.12:.065)*t+(e.boss?.08:e.elite?.045:.025)*deep;
+ return {cap,floor};
+}
 function initDepthBreakthrough(r){
  r.depthBreakthrough={waves:Math.floor(r.depth/DEPTH_STEP),streak:0,ready:false,active:false,anchor:0,wavePeak:-Infinity};
  const power=estimateCombatPower(r);r.depthBreakthrough.fixedCurve=true;r.depthBreakthrough.anchor=depthFarmCurve(r.depth);
@@ -1192,7 +1201,7 @@ function breakthroughKill(r,e){
   b.anchor=depthFarmFixed(r)?depthFarmCurve(r.depth):Math.max(b.anchor,Math.min(b.anchor+LG(1.25),power.hit,observed))+LG(depthClearHpMult(r));
   b.wavePeak=-Infinity;resetAdaptiveWave(r);if(r.endlessMix&&b.waves%5===0)r.endlessMix.palette=(r.endlessMix.palette+1)%5;
   // Living non-bosses also enter the new wave. Old damage/DoT must not count as a fresh one-shot.
-  for(const mob of r.ents){if(mob.dead||mob.boss)continue;mob.maxHpLog=mob.hpLog=breakthroughNormalHp(r,mob.hp,mob.elite,mob.special);mob.depthWaveHits=0;delete mob.burn;delete mob.poison;delete mob.markUntil;}
+  for(const mob of r.ents){if(mob.dead||mob.boss||mob.guard)continue;mob.maxHpLog=mob.hpLog=breakthroughNormalHp(r,mob.hp,mob.elite,mob.special);mob.depthWaveHits=0;delete mob.burn;delete mob.poison;delete mob.markUntil;}
   endgameMilestone(r);return;
  }
  if(e.guard||e.boss||e.elite||e.special||b.active||b.ready)return;
@@ -1200,7 +1209,7 @@ function breakthroughKill(r,e){
  if(b.streak===DEPTH_STREAK_GOAL){b.ready=true;toast('突破条件達成！ 次のボスが出現します');}
 }
 function endlessBossHpFloor(r,finalBoss){
- if(depthFarmFixed(r))return depthFarmCurve(r.depth)+(finalBoss?2.7:2.1);
+ if(depthFarmFixed(r))return depthFarmCurve(r.depth)+(finalBoss?2.7:2.1)+.6*clamp((r.depth-40)/40,0,1)+.3*clamp((r.depth-80)/80,0,1);
  const power=estimateCombatPower(r),seconds=r.depthBreakthrough?(finalBoss?((r.bossKills||0)<5?9:14):9):(finalBoss?16:9),bonus=LG(1+Math.min(.65,Math.max(0,r.depth-1)/200));
  const observed=Math.max(Number.isFinite(r.peak)?r.peak:-Infinity,Number.isFinite(r.depthBossRawPeak)?r.depthBossRawPeak:-Infinity);
  const baseline=power.dps+LG(seconds)+bonus;
@@ -1535,7 +1544,19 @@ function normalBossTempoDamage(r,e,v){
  const remaining=enemyRatio(e)-(1-allowed);
  return remaining<=1e-9?-Infinity:Math.min(v,e.maxHpLog+LG(remaining));
 }
-function hit(e,amount){if(state==="storyScene"||run.eclipse||e.dead||(e.awakened&&run.time-e.awakenedAt<.8)||!enemyInCombatView(e))return;let p=run.p,crit=(run.training?trainingRandom(run.training):Math.random())<Math.min(.95,p.s.crit+p.up.crit*.08);let v=amount+LG(crit?(p.s.critMult+p.up.critPower*.6*(p.s.trialCrit||1)):1);if(e.boss)v+=LG(1+(p.s.bossPower||0));if(enemyRatio(e)<=.30)v+=LG(1+(p.s.executePower||0));if(run.mode==='depth'&&e.boss&&!run.training){run.depthBossRawPeak=Math.max(run.depthBossRawPeak??-Infinity,v);v=endlessBossOpeningDamage(run,e,v);if(v===-Infinity)return;}if(['normal','nightmare'].includes(run.mode)&&(e.boss||e.guard)){v=normalBossTempoDamage(run,e,v);if(v===-Infinity)return;}if(run.depthBreakthrough)breakthroughHit(run,e,v);if(run.training){let t=run.training;t.total=logAdd(t.total,v);t.hits++;if(crit)t.crits++;}else e.hpLog=logSubtract(e.hpLog,v);e.hit=.10;run.peak=Math.max(run.peak,v);if(save.options.damage){if(run.texts.length>=240)run.texts.shift();let lane=0;const occupied=new Set(run.texts.filter(t=>t.enemy===e&&t.life>.35).map(t=>t.lane));while(occupied.has(lane)&&lane<8)lane++;run.texts.push({enemy:e,lane,life:.9,max:.9,text:logFmt(v),crit,mega:v>=15});}if(crit&&save.options.effects&&run.fx.length<240)run.fx.push({kind:"critSpark",x:e.x,y:e.y,r:Math.min(30,e.r+5),life:.22,max:.22,color:"#ffe3a0"});if(e.hpLog===-Infinity){if(isCreator(e,run)&&!e.awakened){creatorFall(e,run);return;}jobCritLoot(e,crit);kill(e)}}
+// Siege guards cannot be removed in one strike, even by simultaneous hits or extreme crits.
+function siegeGuardDamage(r,e,v){
+ if(!e.guard||r.training||r.lesson||v===-Infinity||Number.isNaN(v))return v;
+ if(!Number.isFinite(e.guardEngagedAt))e.guardEngagedAt=r.time;
+ const elapsed=Math.max(0,r.time-e.guardEngagedAt);
+ const cap=e.maxHpLog+LG(.40);
+ if(elapsed+1e-9>=1.2)return Math.min(v,cap);
+ const allowed=elapsed+1e-9>=.6?.80:.40;
+ const remaining=enemyRatio(e)-(1-allowed);
+ if(remaining<=1e-9)return -Infinity;
+ return Math.min(v,cap,e.maxHpLog+LG(remaining));
+}
+function hit(e,amount){if(state==="storyScene"||run.eclipse||e.dead||(e.awakened&&run.time-e.awakenedAt<.8)||!enemyInCombatView(e))return;let p=run.p,crit=(run.training?trainingRandom(run.training):Math.random())<Math.min(.95,p.s.crit+p.up.crit*.08);let v=amount+LG(crit?(p.s.critMult+p.up.critPower*.6*(p.s.trialCrit||1)):1);if(e.boss)v+=LG(1+(p.s.bossPower||0));if(enemyRatio(e)<=.30)v+=LG(1+(p.s.executePower||0));if(run.mode==='depth'&&e.boss&&!run.training){run.depthBossRawPeak=Math.max(run.depthBossRawPeak??-Infinity,v);v=endlessBossOpeningDamage(run,e,v);if(v===-Infinity)return;}if(['normal','nightmare'].includes(run.mode)&&(e.boss||e.guard)){v=normalBossTempoDamage(run,e,v);if(v===-Infinity)return;}if(e.guard){v=siegeGuardDamage(run,e,v);if(v===-Infinity)return;}if(run.depthBreakthrough&&!e.guard)breakthroughHit(run,e,v);if(run.training){let t=run.training;t.total=logAdd(t.total,v);t.hits++;if(crit)t.crits++;}else e.hpLog=logSubtract(e.hpLog,v);e.hit=.10;run.peak=Math.max(run.peak,v);if(save.options.damage){if(run.texts.length>=240)run.texts.shift();let lane=0;const occupied=new Set(run.texts.filter(t=>t.enemy===e&&t.life>.35).map(t=>t.lane));while(occupied.has(lane)&&lane<8)lane++;run.texts.push({enemy:e,lane,life:.9,max:.9,text:logFmt(v),crit,mega:v>=15});}if(crit&&save.options.effects&&run.fx.length<240)run.fx.push({kind:"critSpark",x:e.x,y:e.y,r:Math.min(30,e.r+5),life:.22,max:.22,color:"#ffe3a0"});if(e.hpLog===-Infinity){if(isCreator(e,run)&&!e.awakened){creatorFall(e,run);return;}jobCritLoot(e,crit);kill(e)}}
 function nearest(x,y,n=1){const targets=[];for(const e of run.ents){if(e.dead||!enemyInCombatView(e))continue;const d=(e.x-x)**2+(e.y-y)**2;let j=targets.length;if(j>=n&&d>=targets[j-1].d)continue;while(j>0&&targets[j-1].d>d)j--;targets.splice(j,0,{e,d});if(targets.length>n)targets.pop()}return targets.map(t=>t.e)}
 function shoot(angle,dmg,k,l,target=null){let p=run.p,w=weapons[k],speed=w.pattern==='pierce'?460:390;run.shots.push({x:p.x,y:p.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,dmg,kind:w.pattern==='pierce'?'blade':'bolt',element:w.element,homing:w.pattern==='shot'?target:null,life:Math.min(2.2,w.range/speed+.35),hits:new Set(),pierce:w.pattern==='pierce'?3+Math.floor(l/2)+(w.tier===1?2:0):k==='e_bolt'?2:1})}
 function effect(kind,x,y,element,r=0,extra={}){if(!save.options.effects||run.fx.length>=320)return;run.fx.push({kind,x,y,r,life:.35,max:.35,color:elementColors[element],element,playerAttack:true,...extra})}
@@ -2118,7 +2139,7 @@ $('deleteSave').onclick=async()=>{if(run)return;if(!await confirmGame('セーブ
 document.addEventListener('pointerdown',()=>{if(!audio||audio.state!=='running')initAudio()});document.addEventListener('keydown',()=>{if(!audio||audio.state!=='running')initAudio()});document.addEventListener('visibilitychange',()=>musicTick());
 
 
-const MODES={normal:{name:'通常探索',desc:'5分で最終ボス出現・撃破でクリア。経験値倍率は全モード共通。全5章。装備込みのHPが基礎値の2倍を超えると伸びが緩やかになります。中ボスを倒すと次の雑魚敵が強化されます。初回踏破で次の章を解放するストーリーモード。'},rush:{name:'ボスラッシュ',desc:'ボス10連戦。開始時9回強化、ボス経験値4倍・経験値と装備は直接回収。撃破で奈落倍率が上昇。制限時間なし。'},survival:{name:'無限サバイバル',desc:'10分以降も敵とボスが出現。深度40上限。5分ごとに到達報酬、10分以降は敵HP・攻撃が段階強化され、継続回復にも逓減がかかる。20分以降は討伐停滞で追跡圧力が上昇、討伐再開で低下。死亡・撤退まで。'},depth:{name:'無限奈落',desc:'全5章の敵が混在する専用ダンジョン。制限時間・深度上限なし。通常敵の討伐ポイント30でボス出現（一撃1点・複数撃0.25点、減点なし）。突破ボス撃破で深度4ずつ進行（初回は深度4）。敵とボスのHPは深度基準で固定。5回目ごとに最終ボス級。深層ほど装備の性能・レア抽選・経験値・魂獲得量が増加。深度20ごとに魂と装備1個を直接獲得。時間経過による回復制限・追跡圧力なし。奈落倍率は全モード共通。敵出現頻度は深度に連動。深度120以降はさらに敵強化。死亡・撤退で確定する今周期の深度が超越条件。'},farm:{name:'財宝探索',desc:'全5章の敵が混在する専用ダンジョン。5分で最終ボス出現・撃破でクリア。幸運+2、宝箱25秒間隔・装備2倍、エリート増加。確定済みの無限奈落最高深度に記録ボーナス（深度5につき+1、最大+24）。レア抽選・特殊能力・追加装備率を強化。通常スキンのドロップ率2倍（黄金皇帝は従来通り）。'},challenge:{name:'高難度チャレンジ',desc:'5分で最終ボス出現・撃破でクリア。敵HPの基準倍率が10倍から100倍へ上昇・攻撃力1.15倍（段階調整あり）。通常とは別の記録。'},gauntlet:{name:'奈落の王座（20連戦）',desc:'10連戦クリア後解放。ボス20連戦、開始時15回強化、経験値と装備は直接回収。5体ごとに強敵と到達報酬。制限時間なし。'},nightmare:{name:'絶望の試練',desc:'全5章の敵が混在する専用ダンジョン。通常探索クリア後解放。敵の強さはランクと戦闘段階で固定。ランクごとに段階強化。装備深度はランクごとに+8。全モードで超越1回につき攻撃倍率が100倍。未踏破ランクの最終ボスは交戦から18秒かけてダメージ制限が解除されます。永続強化・超越・スキルツリー・装備で主人公を強化。極端に高い装備火力は伸びが緩やかになります。装備HPの伸びは通常探索と同様に緩やかになり。装備深度ボーナスは確定記録10につき+1（最大+12）。5分以降、ボスが残っていなければ最終ボス出現。制限時間8分。クリアで次ランク解放。'}};
+const MODES={normal:{name:'通常探索',desc:'5分で最終ボス出現・撃破でクリア。経験値倍率は全モード共通。全5章。装備込みのHPが基礎値の2倍を超えると伸びが緩やかになります。中ボスを倒すと次の雑魚敵が強化されます。初回踏破で次の章を解放するストーリーモード。'},rush:{name:'ボスラッシュ',desc:'ボス10連戦。開始時9回強化、ボス経験値4倍・経験値と装備は直接回収。撃破で奈落倍率が上昇。制限時間なし。'},survival:{name:'無限サバイバル',desc:'10分以降も敵とボスが出現。深度40上限。5分ごとに到達報酬、10分以降は敵HP・攻撃が段階強化され、継続回復にも逓減がかかる。20分以降は討伐停滞で追跡圧力が上昇、討伐再開で低下。死亡・撤退まで。'},depth:{name:'無限奈落',desc:'全5章の敵が混在する専用ダンジョン。制限時間・深度上限なし。通常敵の討伐ポイント30でボス出現（一撃1点・複数撃0.25点、減点なし）。突破ボス撃破で深度4ずつ進行（初回は深度4）。敵とボスのHPは深度基準で固定。深度20以降はHPの上昇が加速し、深度40以降は被ダメージも増加。奈落の守衛は最大HPの40%までしか一撃で減らせず、最低3撃が必要。5回目ごとに最終ボス級。深層ほど装備の性能・レア抽選・経験値・魂獲得量が増加。深度20ごとに魂と装備1個を直接獲得。時間経過による回復制限・追跡圧力なし。奈落倍率は全モード共通。敵出現頻度は深度に連動。深度120以降はさらに敵強化。死亡・撤退で確定する今周期の深度が超越条件。'},farm:{name:'財宝探索',desc:'全5章の敵が混在する専用ダンジョン。5分で最終ボス出現・撃破でクリア。幸運+2、宝箱25秒間隔・装備2倍、エリート増加。確定済みの無限奈落最高深度に記録ボーナス（深度5につき+1、最大+24）。レア抽選・特殊能力・追加装備率を強化。通常スキンのドロップ率2倍（黄金皇帝は従来通り）。'},challenge:{name:'高難度チャレンジ',desc:'5分で最終ボス出現・撃破でクリア。敵HPの基準倍率が10倍から100倍へ上昇・攻撃力1.15倍（段階調整あり）。通常とは別の記録。'},gauntlet:{name:'奈落の王座（20連戦）',desc:'10連戦クリア後解放。ボス20連戦、開始時15回強化、経験値と装備は直接回収。5体ごとに強敵と到達報酬。制限時間なし。'},nightmare:{name:'絶望の試練',desc:'全5章の敵が混在する専用ダンジョン。通常探索クリア後解放。敵の強さはランクと戦闘段階で固定。ランクごとに段階強化。装備深度はランクごとに+8。全モードで超越1回につき攻撃倍率が100倍。未踏破ランクの最終ボスは交戦から18秒かけてダメージ制限が解除されます。永続強化・超越・スキルツリー・装備で主人公を強化。極端に高い装備火力は伸びが緩やかになります。装備HPの伸びは通常探索と同様に緩やかになり。装備深度ボーナスは確定記録10につき+1（最大+12）。5分以降、ボスが残っていなければ最終ボス出現。制限時間8分。クリアで次ランク解放。'}};
 const ACTIVE_MODES=Object.freeze(['normal','depth','nightmare']);
 const LEGACY_MODES=Object.freeze(['farm','rush','survival','challenge','gauntlet','fast']);
 const ACH=[['first','奈落の踏破者',()=>save.clears>=1,'通常探索を1回クリア'],['five','五界の征服者',()=>save.dungeonProgress.every(x=>x.cleared>=1),'5ダンジョンを踏破'],['tier','深淵の王',()=>save.dungeonProgress.some(x=>x.cleared>=10)||(save.dungeonProgress.every(x=>x.cleared>=1)&&save.clears>=10),'全5章を踏破し通常探索を累計10回クリア（旧難易度10踏破も対象）'],['rebirth','輪廻の旅人',()=>save.asc.rebirth>=1,'旧成長システムの記念実績'],['trans','超越者',()=>save.asc.transcend>=1,'超越1回'],['fast','閃光の冒険者',()=>save.endgame.clears.fast>=1||save.endgame.clears.normal>=3,'通常探索を3回クリア（旧高速探索クリア済みも対象）'],['rush','王殺し',()=>save.endgame.clears.rush>=1||save.endgame.best.depth.bosses>=10,'無限奈落でボス10体撃破（旧ボスラッシュクリアも対象）'],['farm','財宝の探求者',()=>save.endgame.clears.farm>=1||save.endgame.best.depth.depth>=40,'無限奈落で深度40到達（旧財宝探索クリアも対象）'],['challenge','絶望の克服者',()=>save.endgame.clears.challenge>=1||save.endgame.clears.nightmare>=1,'絶望の試練をクリア（旧チャレンジクリアも対象）'],['survive','不滅の生存者',()=>Math.max(save.endgame.best.survival.time,save.endgame.best.depth.time)>=1200,'無限奈落で20分生存（旧記録も対象）'],['depth','深度の開拓者',()=>save.endgame.best.depth.depth>=100,'無限奈落 深度100到達'],['kill','万魔の狩人',()=>save.endgame.kills>=10000,'累計1万体撃破（v0.7以降）'],['d15','破壊者',()=>endPeak()>=15,'最大一撃1.0e+15'],['d100','世界崩壊',()=>endPeak()>=100,'最大一撃1.0e+100'],['d1000','無限の化身',()=>endPeak()>=1000,'最大一撃1.0e+1000'],['gauntlet','王座の簒奪者',()=>save.endgame.clears.gauntlet>=1||save.endgame.best.depth.bosses>=20,'無限奈落でボス20体撃破（旧王座クリアも対象）'],['nightmare','絶望を砕く者',()=>save.endgame.clears.nightmare>=1,'絶望の試練をクリア'],['survive30','永夜の生存者',()=>Math.max(save.endgame.best.survival.time,save.endgame.best.depth.time)>=1800,'無限奈落30分生存（旧記録も対象）'],['depth200','奈落の果て',()=>save.endgame.best.depth.depth>=200,'無限奈落 深度200到達'],
