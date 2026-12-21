@@ -884,7 +884,7 @@ function mixedLootChapter(){return DUNGEONS.reduce((id,d)=>dungeonUnlocked(d.id)
 function renderMixedDungeonCard(mode){
  const config=mixedModeConfig(mode),el=document.createElement('div');el.className='dungeonCard mixedDungeonCard';el.style.setProperty('--rar',config.color);
  const baseline=mixedChapterBaseline(),reward=effectiveLootDepth({mode,depth:1,lootDepthRecord:endlessRecordDepth(),dungeon:DUNGEONS[baseline],specialMix:mode==='depth'?null:{lootChapter:mixedLootChapter()},tier:1,ascRank:0,trialRank:selectedTrialRank()}),q=lootQuality(1,mode);
- const desc=mode==='depth'?'討伐ポイント30 → 突破ボス → 深度＋4<br>一撃1点・複数撃0.25点、かつ一撃20体で突破<br>敵HPは火力＋深度で波ごとに固定<br>5突破ごとに最終ボス・背景変化<br>確定最高深度：'+endlessRecordDepth():mode==='farm'?'5分で最終ボス出現。装備・宝箱・エリート増加。<br>レア抽選 ×'+q.rarity.toFixed(2)+' / 装備深度 '+reward+'〜':'中ボス撃破で次の敵が強化。5分以降、ボスが残っていなければ最終ボス出現。制限時間8分。<br>断罪シリーズ：初踏破1個確定・再踏破20%<br>Rank 10 踏破：断罪の旅人スキン<br>レア抽選 ×'+q.rarity.toFixed(2)+' / 装備深度 '+reward+'〜';
+ const desc=mode==='depth'?'討伐ポイント25 → 突破ボス → 深度＋4<br>一撃1点・複数撃0.25点、かつ一撃16体で突破<br>敵HPは火力＋深度で波ごとに固定<br>5突破ごとに最終ボス・背景変化<br>確定最高深度：'+endlessRecordDepth():mode==='farm'?'5分で最終ボス出現。装備・宝箱・エリート増加。<br>レア抽選 ×'+q.rarity.toFixed(2)+' / 装備深度 '+reward+'〜':'中ボス撃破で次の敵が強化。5分以降、ボスが残っていなければ最終ボス出現。制限時間8分。<br>断罪シリーズ：初踏破1個確定・再踏破20%<br>Rank 10 踏破：断罪の旅人スキン<br>レア抽選 ×'+q.rarity.toFixed(2)+' / 装備深度 '+reward+'〜';
  el.innerHTML='<img class="dungeonPortrait endlessPortrait" src="assets/'+config.asset+'" alt="'+config.name+'"><h3>'+config.name+'</h3><div class="small">全5章のモンスターが混在。<br>通常敵20種・中ボス10種・最終ボス5種・隠しボス5種<br>'+desc+(mode==='depth'?'':'<br>敵の基準：踏破済み第'+(baseline+1)+'章 / 装備報酬：解放済み第'+(mixedLootChapter()+1)+'章まで反映')+'</div>';
  const b=document.createElement('button');b.className='primary';b.textContent='探索開始';
  if(mode==='depth'){
@@ -1155,7 +1155,7 @@ function resetAdaptiveWave(r,advance=true){
 // Endless bosses use a player-power HP floor independent of the ordinary monster ceiling.
 // Keep the depth-based natural HP floor, but avoid multiplying estimated DPS by an unbounded depth premium.
 // New endless explorations advance by combat breakthroughs rather than elapsed time.
-const DEPTH_STREAK_GOAL=30,DEPTH_MASTERY_GOAL=20,DEPTH_STEP=4;
+const DEPTH_STREAK_GOAL=25,DEPTH_MASTERY_GOAL=16,DEPTH_STEP=4;
 function depthAscRank(r){return Math.max(0,Number(save.asc.transcend)||0);}
 function depthClearHpMult(r){return 1.5;}
 const DEPTH_CLEAR_HP_MULT=1.55; // Only after defeating a breakthrough boss; initial wave unchanged.
@@ -1177,16 +1177,16 @@ function depthFarmPressure(d,e){
  const t=clamp((d-40)/40,0,1),deep=clamp((d-80)/80,0,1);
  const cap=e.boss?(e.awakened?.45+.10*t+.10*deep:.35+.13*t+.07*deep):e.elite?.18+.09*t+.05*deep:.12+.06*t+.04*deep;
  const floor=(e.boss?(e.awakened?.20:.15):e.elite?.075:.04)+(e.boss?(e.awakened?.17:.15):e.elite?.08:.055)*t+(e.boss?.08:e.elite?.045:.025)*deep;
- return {cap,floor};
+ return {cap,floor:floor*.90};
 }
-function depthCycleFactor(d){return 1+.35*Math.log2(1+Math.max(0,(Number(d)||1)-1)/20);}
+function depthCycleFactor(d){return 1+.30*Math.log2(1+Math.max(0,(Number(d)||1)-1)/20);}
 function depthCycleAnchor(r,power,observed=-Infinity){
  const hit=Number.isFinite(power.hit)?power.hit:depthFarmCurve(r.depth);
  const reference=Math.max(hit,Number.isFinite(observed)?observed-LG(1.5):-Infinity);
- return reference+LG(3.2*depthCycleFactor(r.depth));
+ return reference+LG(2.7*depthCycleFactor(r.depth));
 }
 function initDepthBreakthrough(r){
- r.depthBreakthrough={waves:Math.floor(r.depth/DEPTH_STEP),streak:0,mastery:0,ready:false,active:false,anchor:0,wavePeak:-Infinity,fixedCurve:true,cycleVersion:2,calibrated:false};
+ r.depthBreakthrough={waves:Math.floor(r.depth/DEPTH_STEP),streak:0,mastery:0,ready:false,active:false,anchor:0,wavePeak:-Infinity,fixedCurve:true,cycleVersion:2,balanceVersion:18,calibrated:false};
  r.depthBreakthrough.anchor=depthCycleAnchor(r,estimateCombatPower(r));
 }
 function breakthroughNormalHp(r,typeHp,elite=false,special=false){
@@ -1200,7 +1200,7 @@ function breakthroughHit(r,e,v){
  if(b.cycleVersion===2&&!b.calibrated&&Number.isFinite(v)){
   b.calibrated=true;
   if(v>b.anchor+LG(1.5)){
-   const target=v+LG(3.2*depthCycleFactor(r.depth)),delta=target-b.anchor;b.anchor=target;
+   const target=v+LG(2.7*depthCycleFactor(r.depth)),delta=target-b.anchor;b.anchor=target;
    for(const mob of r.ents){if(mob.dead||mob.boss||mob.guard)continue;mob.maxHpLog+=delta;mob.hpLog+=delta;}
   }
  }
@@ -1229,7 +1229,7 @@ function endlessBossHpFloor(r,finalBoss){
  if(depthFarmFixed(r)){
   const p=estimateCombatPower(r),f=Math.sqrt(depthCycleFactor(r.depth)),observed=r.depthBreakthrough.wavePeak;
   const bossBonus=LG(1+(r.p.s.bossPower||0));
-  return Math.max(p.dps+LG((finalBoss?42:32)*f),p.burst+LG((finalBoss?12:8)*f),Number.isFinite(observed)?observed+bossBonus+LG((finalBoss?22:15)*f):-Infinity);
+  return Math.max(p.dps+LG((finalBoss?35:27)*f),p.burst+LG((finalBoss?10:7)*f),Number.isFinite(observed)?observed+bossBonus+LG((finalBoss?18:12)*f):-Infinity);
  }
  const power=estimateCombatPower(r),seconds=r.depthBreakthrough?(finalBoss?((r.bossKills||0)<5?9:14):9):(finalBoss?16:9),bonus=LG(1+Math.min(.65,Math.max(0,r.depth-1)/200));
  const observed=Math.max(Number.isFinite(r.peak)?r.peak:-Infinity,Number.isFinite(r.depthBossRawPeak)?r.depthBossRawPeak:-Infinity);
@@ -1242,7 +1242,7 @@ function endlessBossHpFloor(r,finalBoss){
 function endlessBossOpeningDamage(r,e,v){
  if(r.mode!=='depth'||r.training||!e.boss||e.dead||v===-Infinity||Number.isNaN(v))return v;
  if(!Number.isFinite(e.depthEngagedAt))e.depthEngagedAt=r.time;
- const duration=r.depthBreakthrough?(e.awakened?40:e.finalBoss||e.secret?36:32):e.awakened?36:e.finalBoss||e.secret?32:30,elapsed=Math.max(0,r.time-e.depthEngagedAt);
+ const duration=r.depthBreakthrough?(e.awakened?34:e.finalBoss||e.secret?30:26):e.awakened?36:e.finalBoss||e.secret?32:30,elapsed=Math.max(0,r.time-e.depthEngagedAt);
  if(elapsed>=duration)return v;
  const opening=(e.finalBoss||e.secret||e.awakened)? .06 : .10;
  const permitted=opening+(1-opening)*elapsed/duration,remaining=enemyRatio(e)-(1-permitted);
@@ -1356,21 +1356,66 @@ function mixedEncounter(r,boss,finalBoss,secret=false){
  const chosen=pool[Math.floor(rand(0,pool.length))];if(kind)m[kind]=chosen.key;return chosen;
 }
 function runDungeonName(r){return encounterMix(r)?mixedModeConfig(r.mode).name:r.dungeon.name;}
+function siegeGuards(r){
+ const ring=r.siegeRing;if(!r.siegeActive||!ring)return [];
+ if(!Array.isArray(ring.guards))ring.guards=r.ents.filter(e=>e.guard);
+ return ring.guards;
+}
+function siegeOpenings(r){
+ const ring=r.siegeRing,guards=siegeGuards(r);
+ if(!ring||!guards.some(g=>!g.dead))return [];
+ if(Array.isArray(ring.openings))return ring.openings;
+ const live=guards.filter(g=>!g.dead),count=ring.count||Math.min(48,Math.ceil(TAU*ring.rad/38)),out=[];
+ for(let i=0;i<count;i++){
+  const a=i*TAU/count,x=ring.cx+Math.cos(a)*ring.rad,y=ring.cy+Math.sin(a)*ring.rad;
+  const clearance=Math.min(...live.map(g=>Math.hypot(x-(g.guardX??g.x),y-(g.guardY??g.y))-g.r));
+  if(clearance>0)out.push({a,clearance});
+ }
+ return ring.openings=out;
+}
+function siegeApproachTarget(r,e,p){
+ const ring=r.siegeRing;if(!r.siegeActive||!ring||e.boss||e.guard)return p;
+ const d=Math.hypot(e.x-ring.cx,e.y-ring.cy),er=e.r||0;
+ if(d<ring.rad-er-24||d>ring.rad+170||Math.hypot(p.x-ring.cx,p.y-ring.cy)>=ring.rad)return p;
+ const a=Math.atan2(e.y-ring.cy,e.x-ring.cx);
+ let best=null,delta=Infinity;
+ for(const gap of siegeOpenings(r)){if(gap.clearance<er+2)continue;const diff=Math.atan2(Math.sin(gap.a-a),Math.cos(gap.a-a));if(Math.abs(diff)<Math.abs(delta)){best=gap;delta=diff;}}
+ if(!best)return p;
+ // Walk around the actual ring toward the nearest sufficiently wide opening,
+ // then cross it. Once inside, pursue the player normally.
+ const step=clamp(delta,-.22,.22),angle=a+step,rad=Math.abs(delta)>.045?ring.rad+er+24:ring.rad-er-32;
+ return {x:ring.cx+Math.cos(angle)*rad,y:ring.cy+Math.sin(angle)*rad};
+}
 function enforceSiegeBarrier(r,e){
  if(e.dead||e.boss||!r.siegeActive||!r.siegeRing)return;
- if(e.guard){if(!Number.isFinite(e.guardX)||!Number.isFinite(e.guardY)){const a=Math.atan2(e.y-r.siegeRing.cy,e.x-r.siegeRing.cx);e.guardX=r.siegeRing.cx+Math.cos(a)*r.siegeRing.rad;e.guardY=r.siegeRing.cy+Math.sin(a)*r.siegeRing.rad;}e.x=e.guardX;e.y=e.guardY;return;}
- const ring=r.siegeRing,dx=e.x-ring.cx,dy=e.y-ring.cy,d=Math.hypot(dx,dy),min=ring.rad+48+Math.max(0,e.r||0);
- if(d<min){e.x=ring.cx+(d>1e-6?dx/d:1)*min;e.y=ring.cy+(d>1e-6?dy/d:0)*min;}
+ const ring=r.siegeRing;
+ if(e.guard){if(!Number.isFinite(e.guardX)||!Number.isFinite(e.guardY)){const a=Math.atan2(e.y-ring.cy,e.x-ring.cx);e.guardX=ring.cx+Math.cos(a)*ring.rad;e.guardY=ring.cy+Math.sin(a)*ring.rad;}e.x=e.guardX;e.y=e.guardY;return;}
+ const er=Math.max(0,e.r||0);
+ // A mob far from the wall cannot touch a guard.
+ if(Math.abs(Math.hypot(e.x-ring.cx,e.y-ring.cy)-ring.rad)>er+24)return;
+ const guards=siegeGuards(r);
+ for(let pass=0;pass<2;pass++){
+  let moved=false;
+  for(const g of guards){
+   if(g.dead)continue;
+   const gx=g.guardX??g.x,gy=g.guardY??g.y,limit=er+g.r,dx=e.x-gx,dy=e.y-gy;
+   if(Math.abs(dx)>=limit||Math.abs(dy)>=limit||dx*dx+dy*dy>=limit*limit)continue;
+   const d=Math.hypot(dx,dy),a=Math.atan2(gy-ring.cy,gx-ring.cx);
+   e.x=gx+(d>1e-6?dx/d:Math.cos(a))*limit;e.y=gy+(d>1e-6?dy/d:Math.sin(a))*limit;moved=true;
+  }
+  if(!moved)break;
+ }
 }
 function outsideSiegeSpawn(r,x,y,margin=70){
- let ring=r.siegeRing;if(!ring&&r.siegeActive){const g=r.ents.filter(e=>e.guard&&!e.dead);if(g.length>=3){const cx=g.reduce((a,e)=>a+e.x,0)/g.length,cy=g.reduce((a,e)=>a+e.y,0)/g.length;ring={cx,cy,rad:Math.max(...g.map(e=>Math.hypot(e.x-cx,e.y-cy)))};}}if(!r.siegeActive||!ring||!r.ents.some(e=>e.boss&&!e.dead))return {x,y};
+ const ring=r.siegeRing;
+ if(!r.siegeActive||!ring||!siegeGuards(r).some(g=>!g.dead)||!r.ents.some(e=>e.boss&&!e.dead))return {x,y};
  let dx=x-ring.cx,dy=y-ring.cy,d=Math.hypot(dx,dy),min=ring.rad+margin;
  if(d>=min)return {x,y};if(d<.001){dx=1;dy=0;d=1;}
  return {x:ring.cx+dx/d*min,y:ring.cy+dy/d*min};
 }
-function spawnEnemy(boss=false,finalBoss=false,elite=false,secret=false){let r=run,p=r.p,t=r.time,d=r.depth,mix=mixedEncounter(r,boss,finalBoss,secret),z=mix?DUNGEONS[mix.id]:r.dungeon,angle=rand(0,TAU),radius=finalBoss?rand(300,360):elite?rand(300,420):rand(510,650),j=mix?mix.j:finalBoss?z.id:boss?Math.max(0,r.modeBosses%2):elite?Math.floor(rand(0,4)):Math.floor(rand(0,Math.min(4,2+Math.floor(t/(isShortMode(r)?17.5:35))))),base=enemyTypes[j%5],type=finalBoss?{name:z.final,hp:1800*(1+z.id*.18),speed:58+z.id*3,r:42,color:z.color,atk:45,sprite:'boss'}:boss?{name:z.bosses[j],hp:650*(1+j*.18),speed:45+j*8,r:32,color:z.color,atk:34+j*4,sprite:'boss'}:elite?{...base,name:z.elites[j],hp:base.hp*9,speed:base.speed*1.1,r:base.r*1.35,atk:base.atk*1.8,sprite:['knight','bat','eye','skeleton'][j],color:z.color}: {...base,name:z.normals[j],hp:base.hp*(j>=5?1.65:1),speed:base.speed*(j>=5?1.12:1),atk:base.atk*(j>=5?1.2:1),sprite:['ghoul','bat','skeleton','knight','eye'][j%5],color:z.color};let hpLog=LG(type.hp)+Math.max(0,d-1)*LG(1.06)+growthLog(t,r)+enemyDifficultyLog(r)+LG(finalBoss?4:boss||elite?1:rand(.85,1.15))+ascRankLog(r.ascRank)+modeLegacyPressure(r,t,d);hpLog=adaptiveHp(r,type,boss,finalBoss,elite,hpLog+trialHpLog(r));const pos=boss?{x:p.x+Math.cos(angle)*radius,y:p.y+Math.sin(angle)*radius}:outsideSiegeSpawn(r,p.x+Math.cos(angle)*radius,p.y+Math.sin(angle)*radius);r.ents.push({...type,x:pos.x,y:pos.y,hpLog,maxHpLog:hpLog,atk:fixedDifficulty(r)?type.atk*(r.mode==='normal'?1+r.dungeon.id*.35:r.mode==='farm'?.65:1):scaledEnemyAttack(r,type.atk*Math.pow(r.mode==='depth'?1.045:1.065,Math.min(400,d-1))*(1+r.dungeon.id*.35+(r.tier-1)*.65)*(r.mode==='challenge'?1.15:1),boss,elite)*trialAttackFactor(r),boss,finalBoss,elite,hit:0,attack:0,skillAt:t+(boss?4:7),phase:rand(0,TAU),variant:j,dungeonId:z.id});if(!r.training&&r.mode==='depth'){const e=r.ents.at(-1);e.atk=depthFarmFixed(r)?depthFarmAttack(r.depth,type.atk):p.maxHp*(boss?.18:elite?.08:.035);}if(boss&&!r.training)r.bossIntro={name:type.name,at:r.time,final:finalBoss,color:z.color};}
+function spawnEnemy(boss=false,finalBoss=false,elite=false,secret=false){let r=run,p=r.p,t=r.time,d=r.depth,mix=mixedEncounter(r,boss,finalBoss,secret),z=mix?DUNGEONS[mix.id]:r.dungeon,angle=rand(0,TAU),radius=boss?rand(510,650):elite?rand(300,420):rand(510,650),j=mix?mix.j:finalBoss?z.id:boss?Math.max(0,r.modeBosses%2):elite?Math.floor(rand(0,4)):Math.floor(rand(0,Math.min(4,2+Math.floor(t/(isShortMode(r)?17.5:35))))),base=enemyTypes[j%5],type=finalBoss?{name:z.final,hp:1800*(1+z.id*.18),speed:58+z.id*3,r:42,color:z.color,atk:45,sprite:'boss'}:boss?{name:z.bosses[j],hp:650*(1+j*.18),speed:45+j*8,r:32,color:z.color,atk:34+j*4,sprite:'boss'}:elite?{...base,name:z.elites[j],hp:base.hp*9,speed:base.speed*1.1,r:base.r*1.35,atk:base.atk*1.8,sprite:['knight','bat','eye','skeleton'][j],color:z.color}: {...base,name:z.normals[j],hp:base.hp*(j>=5?1.65:1),speed:base.speed*(j>=5?1.12:1),atk:base.atk*(j>=5?1.2:1),sprite:['ghoul','bat','skeleton','knight','eye'][j%5],color:z.color};let hpLog=LG(type.hp)+Math.max(0,d-1)*LG(1.06)+growthLog(t,r)+enemyDifficultyLog(r)+LG(finalBoss?4:boss||elite?1:rand(.85,1.15))+ascRankLog(r.ascRank)+modeLegacyPressure(r,t,d);hpLog=adaptiveHp(r,type,boss,finalBoss,elite,hpLog+trialHpLog(r));const pos=boss?{x:p.x+Math.cos(angle)*radius,y:p.y+Math.sin(angle)*radius}:outsideSiegeSpawn(r,p.x+Math.cos(angle)*radius,p.y+Math.sin(angle)*radius);r.ents.push({...type,x:pos.x,y:pos.y,hpLog,maxHpLog:hpLog,atk:fixedDifficulty(r)?type.atk*(r.mode==='normal'?1+r.dungeon.id*.35:r.mode==='farm'?.65:1):scaledEnemyAttack(r,type.atk*Math.pow(r.mode==='depth'?1.045:1.065,Math.min(400,d-1))*(1+r.dungeon.id*.35+(r.tier-1)*.65)*(r.mode==='challenge'?1.15:1),boss,elite)*trialAttackFactor(r),boss,finalBoss,elite,hit:0,attack:0,skillAt:t+(boss?4:7),phase:rand(0,TAU),variant:j,dungeonId:z.id});if(!r.training&&r.mode==='depth'){const e=r.ents.at(-1);e.atk=depthFarmFixed(r)?depthFarmAttack(r.depth,type.atk):p.maxHp*(boss?.18:elite?.08:.035);}if(boss&&!r.training)r.bossIntro={name:type.name,at:r.time,final:finalBoss,color:z.color};}
 // Dedicated siege geometry and guard factory; guards share only the combat target interface.
-function createSiegeGuard(r,b,a){const ring=r.siegeRing,x=ring.cx+Math.cos(a)*ring.rad,y=ring.cy+Math.sin(a)*ring.rad,hp=b.maxHpLog+LG(.35);return {kind:'siegeGuard',guard:true,name:'奈落の守衛',x,y,guardX:x,guardY:y,r:19,speed:0,hpLog:hp,maxHpLog:hp,atk:0,color:'#b9b1a2',sprite:'siegeGuard',boss:false,elite:false,hit:0,attack:0,phase:0};}
+function createSiegeGuard(r,b,a){const ring=r.siegeRing,x=ring.cx+Math.cos(a)*ring.rad,y=ring.cy+Math.sin(a)*ring.rad,hp=b.maxHpLog+LG(.25);return {kind:'siegeGuard',guard:true,name:'奈落の守衛',x,y,guardX:x,guardY:y,r:19,speed:0,hpLog:hp,maxHpLog:hp,atk:0,color:'#b9b1a2',sprite:'siegeGuard',boss:false,elite:false,hit:0,attack:0,phase:0};}
 function bossSiege(r){
  if(r.lesson||r.training)return;
  const b=r.ents.find(e=>e.boss&&!e.dead);
@@ -1378,7 +1423,7 @@ function bossSiege(r){
  if(r.siegeActive&&r.siegeRing){for(const e of r.ents)enforceSiegeBarrier(r,e);return;}
  r.siegeActive=true;r.ents=r.ents.filter(e=>e.boss&&!e.dead);r.spawn=0;
  const p=r.p,cx=(p.x+b.x)/2,cy=(p.y+b.y)/2,rad=Math.max(155,Math.hypot(b.x-p.x,b.y-p.y)/2+65),count=Math.min(48,Math.ceil(TAU*rad/38));
- r.siegeRing={cx,cy,rad};for(let i=0;i<count;i++)r.ents.push(createSiegeGuard(r,b,i*TAU/count));
+ r.siegeRing={cx,cy,rad,count,guards:[]};for(let i=0;i<count;i++){const g=createSiegeGuard(r,b,i*TAU/count);r.siegeRing.guards.push(g);r.ents.push(g);}
 }
 function spawnChest(vault=false){let r=run;if(r.mode==='survival'||r.mode==='depth')r.chests=r.chests.filter(c=>dist(c,r.p)<=1800);if(r.chests.length>=12)return;let a=rand(0,TAU),d=rand(100,205);r.chests.push({x:r.p.x+Math.cos(a)*d,y:r.p.y+Math.sin(a)*d,vault});}
 function openChest(c){let r=run,d=lootDepth();if(r.lesson){const item={id:'lesson-sword',slot:'weapon',r:1,power:20,mods:[{name:'猛攻',roll:1}],base:'旅人の短剣',name:'旅人の短剣',depth:1,refine:0,awake:0,breaks:0,locked:false};drop(c.x,c.y,'item',item);c.dead=true;toast('練習用装備を回収しよう');return;}let count=(c.vault?2:1)*(r.mode==='farm'?2:1);for(let i=0;i<count;i++)drop(c.x+i*15,c.y,'item',makeItem(d,true));awardSoul(10);c.dead=true;toast(c.vault?'宝物庫の宝箱を開封！':'宝箱を開封！');beep(820,.14,.06)}
@@ -1429,7 +1474,7 @@ function rollSkinDrop(e){
 // RC4: a finishing boss cannot leave an unrecoverable gear reward on the ground.
 function grantFinalGear(item){if(!bagFull()&&addItem(item))return;awardSoul(item.r+1);run.overflowLoot=(run.overflowLoot||0)+1;}
 function gearDropChance(r,e){if(e.boss)return 1;let farm=r.mode==='farm',q=lootQuality(r.tier,r.mode),luck=Math.max(0,r.p.s.luck+r.p.up.luck*.25);if(r.mode==='depth')return e.elite?Math.min(.42,.12*q.drop):Math.min(.018,.004*q.drop*(1+Math.sqrt(luck)));if(e.elite)return Math.min(farm?.22:r.mode==='normal'?.24:r.mode==='depth'?.22:.34,(farm?.10:r.mode==='normal'?.13:r.mode==='depth'?.09:.18)*q.drop);return Math.min(farm?.023:r.mode==='normal'?.009:r.mode==='depth'?.006:.016,(farm?.006:r.mode==='normal'?.0035:r.mode==='depth'?.002:.006)*(1+Math.sqrt(luck))*q.drop)}
-function kill(e){if(e.dead)return;if(e.guard){e.dead=true;return;}e.dead=true;if(e.boss||e.elite)impactFeedback(run,e);if(!run.training)playKillImpact(e,run);run.kills++;recordChronicleKill(e,run);if(!e.boss)breakthroughKill(run,e);if(e.boss){if((!e.finalBoss||run.mode==='depth')&&!e.secret&&!isBossMode(run)&&!run.training){if(!run.depthBreakthrough)resetAdaptiveWave(run);
+function kill(e){if(e.dead)return;if(e.guard){e.dead=true;if(run.siegeRing)delete run.siegeRing.openings;return;}e.dead=true;if(e.boss||e.elite)impactFeedback(run,e);if(!run.training)playKillImpact(e,run);run.kills++;recordChronicleKill(e,run);if(!e.boss)breakthroughKill(run,e);if(e.boss){if((!e.finalBoss||run.mode==='depth')&&!e.secret&&!isBossMode(run)&&!run.training){if(!run.depthBreakthrough)resetAdaptiveWave(run);
  if(['normal','nightmare'].includes(run.mode)&&!run.lesson&&run.time<modeLimit(run)){
   run.bossAt=Math.min(modeLimit(run),Math.max(run.bossAt,run.time+38));
   toast('中ボス撃破！ 次の敵が強化された');
@@ -1541,7 +1586,7 @@ function awakenCreator(e,r){
  const target=Math.max(power.dps+LG(42)+difficulty,power.burst+LG(10))+trialAdaptivePremium(r);
  e.maxHpLog=(fixedDifficulty(r)||depthFarmFixed(r))?e.maxHpLog+LG(1.8):Math.max(e.maxHpLog+LG(1.8),Number.isFinite(target)?target:-Infinity,r.mode==='depth'?endlessBossHpFloor(r,true):-Infinity);if(r.mode==='depth')delete e.depthEngagedAt;
  e.hpLog=e.maxHpLog;
- for(const guard of r.ents)if(guard.guard&&!guard.dead){const hp=e.maxHpLog+LG(.35);guard.hpLog+=hp-guard.maxHpLog;guard.maxHpLog=hp;}
+ for(const guard of r.ents)if(guard.guard&&!guard.dead){const hp=e.maxHpLog+LG(.25);guard.hpLog+=hp-guard.maxHpLog;guard.maxHpLog=hp;}
  const hp=r.p.maxHp;
  e.atk=(fixedDifficulty(r)||depthFarmFixed(r))?e.atk*1.35:Math.max(e.atk,Math.min(e.atk*1.35,hp*.30),hp*.20);
  e.speed*=1.18;
@@ -1568,13 +1613,13 @@ function normalBossTempoDamage(r,e,v){
  return remaining<=1e-9?-Infinity:Math.min(v,e.maxHpLog+LG(remaining));
 }
 // Siege guards cannot be removed in one strike, even by simultaneous hits or extreme crits.
-function siegeGuardDuration(r){return r.mode==='depth'?20+Math.min(8,2*Math.log2(1+Math.max(0,r.depth-1)/20)):22;}
+function siegeGuardDuration(r){return r.mode==='depth'?15+Math.min(7,1.6*Math.log2(1+Math.max(0,r.depth-1)/20)):18;}
 function siegeGuardDamage(r,e,v){
  if(!e.guard||r.training||r.lesson||v===-Infinity||Number.isNaN(v))return v;
  if(e.guardTempoVersion!==2||!Number.isFinite(e.guardEngagedAt)){e.guardTempoVersion=2;e.guardEngagedAt=r.time;}
  const elapsed=Math.max(0,r.time-e.guardEngagedAt),duration=siegeGuardDuration(r),cap=e.maxHpLog+LG(.40);
  if(elapsed>=duration)return Math.min(v,cap);
- const allowed=.06+.94*elapsed/duration,remaining=enemyRatio(e)-(1-allowed);
+ const allowed=.12+.88*elapsed/duration,remaining=enemyRatio(e)-(1-allowed);
  if(remaining<=1e-9)return -Infinity;
  return Math.min(v,cap,e.maxHpLog+LG(remaining));
 }
@@ -1650,7 +1695,7 @@ function battleCue(notes,volume=.035){
 function impactFeedback(r,e){if(!save.options.effects||r.training)return; r.shakeUntil=performance.now()+(e.finalBoss?300:e.boss?180:75);r.shakePower=e.finalBoss?7:e.boss?4:2;if(e.boss)r.hitStopUntil=performance.now()+(e.finalBoss?85:45);}
 function update(dt){let r=run,p=r.p;if(r.eclipse){for(const e of r.ents)enforceSiegeBarrier(r,e);tickEclipse(r,dt);for(const e of r.ents)enforceSiegeBarrier(r,e);return}r.time+=dt;if(r.mode==='nightmare'&&!r.training&&r.time>=480&&!r.finalBossDefeated){r.trialTimedOut=true;finish(false);return;}if(r.training){trainingTick(dt);return}r.depth=modeDepth(r);if(!r.lesson){tickEndlessPressure(r,dt);endgameMilestone(r);dungeonFeatureTick(r);}dungeonEvents(dt);let [dx,dy]=movementInput();if(joy){dx=joy.dx;dy=joy.dy}let n=Math.hypot(dx,dy);p.spriteMoving=n>0;if(n>0){p.lastDx=dx;p.lastDy=dy;p.spriteDirection=Math.abs(dx)>Math.abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down');let v=p.s.speed*(1+p.up.speed*.1)*(p.frostUntil>r.time?.55:1)*(p.s.trialSpeed&&r.trialSpeedUntil>r.time?1.5:1);p.x+=dx/Math.max(1,n)*v*dt;p.y+=dy/Math.max(1,n)*v*dt;p.walk+=dt*12;if(dx)p.face=Math.sign(dx)}p.hit=Math.max(0,p.hit-dt);p.hp=Math.min(p.maxHp,p.hp+p.maxHp*endlessRecoveryRate(r)*dt);r.cam.x=p.x;r.cam.y=p.y;
 if(!r.lesson&&!isBossMode(r)){r.spawn+=dt*(r.ents.some(e=>e.boss&&!e.dead)?(r.ents.some(e=>e.finalBoss&&!e.dead)?.25:.5):1)*(1.65+Math.min(17,(r.mode==='depth'?(r.depth-1)/2:depthElapsed(r)/(isShortMode(r)?7.5:15))))*(r.mode==='farm'?1.25:r.mode==='nightmare'?(.85+.15*Math.min(1,(r.adaptive?.phase||0)/4)):r.mode==='normal'&&r.dungeon.id===0?.85:1)*(isShortMode(r)&&r.time>=300?.45:1);while(r.spawn>=1){r.spawn--;if(r.ents.length<260){if(!((r.mode==='depth'||r.time>25)&&Math.random()<.012&&spawnSpecial(r)))spawnEnemy(false,false,(r.mode==='depth'||r.time>30)&&Math.random()<(r.mode==='farm'?.12:.025+Math.min(.06,r.mode==='depth'?(r.depth-1)/8000:r.time/10000)))}}}if(r.lesson)lessonTick(r,dt);else modeSpawnBoss(r);if(state!=='play')return;bossSiege(r);
-for(let e of r.ents){if(e.dead)continue;let x=p.x-e.x,y=p.y-e.y,d=Math.hypot(x,y)||1;e.hit=Math.max(0,e.hit-dt);e.attack=Math.max(0,e.attack-dt);for(let key of ['burn','poison']){let dot=e[key];if(dot&&dot.until>=r.time&&dot.next<=r.time){dot.next=r.time+.5;hit(e,dot.power)}else if(dot&&dot.until<r.time)delete e[key]}if(r.eclipse)return;if(e.dead)continue;if(e.guard){if(d<e.r+12){const push=e.r+12-d;p.x+=x/d*push;p.y+=y/d*push;}continue;}bossSkills(e);let slow=e.stunUntil>r.time?0:e.slowUntil>r.time?(e.boss?.8:.45):1;if(d>e.r+9){let pace=enemyApproach(e,d,r);const speed=pursuitMoveSpeed(e,r,slow,pace);if(speed>0&&Math.abs(x/d)>.035)e.moveFacing=Math.sign(x);e.x+=x/d*speed*dt;e.y+=y/d*speed*dt}enforceSiegeBarrier(r,e);d=Math.hypot(p.x-e.x,p.y-e.y);if(d<e.r+15&&e.attack<=0){if(Math.abs(x)>1)e.moveFacing=Math.sign(x);e.attack=.65;if(p.hit<=0){playerDamage(r,normalIncoming(e,r,e.atk));p.hit=.32;beep(95,.09,.045,'square')}}if(!e.boss&&d>1100){let a=rand(0,TAU);const pos=outsideSiegeSpawn(r,p.x+Math.cos(a)*550,p.y+Math.sin(a)*550);e.x=pos.x;e.y=pos.y}}
+for(let e of r.ents){if(e.dead)continue;let x=p.x-e.x,y=p.y-e.y,d=Math.hypot(x,y)||1;e.hit=Math.max(0,e.hit-dt);e.attack=Math.max(0,e.attack-dt);for(let key of ['burn','poison']){let dot=e[key];if(dot&&dot.until>=r.time&&dot.next<=r.time){dot.next=r.time+.5;hit(e,dot.power)}else if(dot&&dot.until<r.time)delete e[key]}if(r.eclipse)return;if(e.dead)continue;if(e.guard){if(d<e.r+12){const push=e.r+12-d;p.x+=x/d*push;p.y+=y/d*push;}continue;}bossSkills(e);let slow=e.stunUntil>r.time?0:e.slowUntil>r.time?(e.boss?.8:.45):1;if(d>e.r+9){let pace=enemyApproach(e,d,r);const speed=pursuitMoveSpeed(e,r,slow,pace);const target=siegeApproachTarget(r,e,p),mx=target.x-e.x,my=target.y-e.y,md=Math.hypot(mx,my)||1;if(speed>0&&Math.abs(mx/md)>.035)e.moveFacing=Math.sign(mx);e.x+=mx/md*speed*dt;e.y+=my/md*speed*dt}enforceSiegeBarrier(r,e);d=Math.hypot(p.x-e.x,p.y-e.y);if(d<e.r+15&&e.attack<=0){if(Math.abs(x)>1)e.moveFacing=Math.sign(x);e.attack=.65;if(p.hit<=0){playerDamage(r,normalIncoming(e,r,e.atk));p.hit=.32;beep(95,.09,.045,'square')}}if(!e.boss&&d>1100){let a=rand(0,TAU);const pos=outsideSiegeSpawn(r,p.x+Math.cos(a)*550,p.y+Math.sin(a)*550);e.x=pos.x;e.y=pos.y}}
 // Soft separation limits overlapping enemies without quadratic work at high density.
 for(let i=0;i<r.ents.length;i++){let e=r.ents[i];if(e.dead)continue;for(let j=i+1;j<Math.min(i+13,r.ents.length);j++){let q=r.ents[j];if(e.guard||q.guard||q.dead)continue;let x=q.x-e.x,y=q.y-e.y,limit=(e.r+q.r)*.65;if(Math.abs(x)>=limit||Math.abs(y)>=limit||x*x+y*y>=limit*limit)continue;let d=Math.hypot(x,y)||.01;if(d<limit){let f=(limit-d)*.35;e.x-=x/d*f;e.y-=y/d*f;q.x+=x/d*f;q.y+=y/d*f}}}
 for(const e of r.ents)enforceSiegeBarrier(r,e);if(r.eclipse||state!=='play')return;updateHazards();combatTick(dt);for(const e of r.ents)enforceSiegeBarrier(r,e);if((r.eclipse||state!=='play')&&p.hp>0)return;r.ents=r.ents.filter(e=>!e.dead);for(let o of r.drops){o.age+=dt;let x=p.x-o.x,y=p.y-o.y,d=Math.hypot(x,y)||.01,range=95+p.up.magnet*35+p.s.magnet+(o.kind==='item'||o.kind==='skin'?70:0);if(o.kind==='item'&&bagFull()){if(d<18)warnFull();continue}if(d<range){let v=230+Math.max(0,range-d)*3;o.x+=x/d*Math.min(d,v*dt);o.y+=y/d*Math.min(d,v*dt)}if(d<18){if(o.kind==='item'){o.dead=addItem(o.value);continue}o.dead=true;if(o.kind==='skin')unlockSkin(o.value,r);if(o.kind==='xp')gainXp(o.value*(r.event?.kind==='wisdom'?2:1));if(o.kind==='gold'){}if(o.kind==='heal')p.hp=Math.min(p.maxHp,p.hp+p.maxHp*o.value)}}r.drops=r.drops.filter(o=>!o.dead&&(o.kind==='item'||o.kind==='skin'||o.age<180));for(let f of r.fx){f.life-=dt;if(f.kind==='particle'){f.x+=f.vx*dt;f.y+=f.vy*dt}}r.fx=r.fx.filter(f=>f.life>0).slice(-350);for(let t of r.texts)t.life-=dt;r.texts=r.texts.filter(t=>t.life>0);if(r.time-r.lastSave>5){r.lastSave=r.time;persist()}if(p.hp<=0){finish(false);return}if(modeCleared(r)){hud();finish(false,true);return}tickRunUpgrades(r);if(state==='level'||r.time-(r.lastHud??-1)>=.1){r.lastHud=r.time;hud()}}
@@ -1888,9 +1933,19 @@ function rescaleSuspendedCombat(r,previous=6){
 }
 function migrateDepthCycle(r){
  const b=r.depthBreakthrough;
- if(!b||b.cycleVersion===2)return;
+ if(!b)return;
+ if(b.cycleVersion===2){
+  if(b.balanceVersion===18)return;
+  b.balanceVersion=18;
+  const oldFactor=1+.35*Math.log2(1+Math.max(0,r.depth-1)/20);
+  const delta=LG((2.7*depthCycleFactor(r.depth))/(3.2*oldFactor));
+  b.anchor+=delta;b.streak=Math.min(DEPTH_STREAK_GOAL,b.streak||0);b.mastery=Math.min(DEPTH_MASTERY_GOAL,b.mastery||0);
+  b.ready=!!b.active||(b.streak>=DEPTH_STREAK_GOAL&&b.mastery>=DEPTH_MASTERY_GOAL);
+  for(const e of r.ents){if(e.dead)continue;const shift=e.guard?LG(.25/.35)+LG(.84):e.boss?LG(.84):delta;e.maxHpLog+=shift;e.hpLog+=shift;}
+  return;
+ }
  const power=estimateCombatPower(r),anchor=depthCycleAnchor(r,power);
- b.cycleVersion=2;b.fixedCurve=true;b.anchor=anchor;b.mastery=0;b.calibrated=false;b.wavePeak=-Infinity;
+ b.cycleVersion=2;b.balanceVersion=18;b.fixedCurve=true;b.anchor=anchor;b.mastery=0;b.calibrated=false;b.wavePeak=-Infinity;
  b.streak=0;b.ready=!!b.active;
  if(b.active)b.bossStartHit=power.hit;
  for(const e of r.ents){
@@ -1900,7 +1955,7 @@ function migrateDepthCycle(r){
   else {e.maxHpLog=breakthroughNormalHp(r,e.hp,e.elite,e.special);e.depthWaveHits=0;delete e.burn;delete e.poison;}
   e.hpLog=e.maxHpLog+Math.min(0,ratio);
  }
- for(const e of r.ents)if(e.guard&&!e.dead){const boss=r.ents.find(x=>x.boss&&!x.dead);if(boss){const ratio=e.hpLog-e.maxHpLog;e.maxHpLog=boss.maxHpLog+LG(.35);e.hpLog=e.maxHpLog+Math.min(0,ratio);}delete e.guardEngagedAt;}
+ for(const e of r.ents)if(e.guard&&!e.dead){const boss=r.ents.find(x=>x.boss&&!x.dead);if(boss){const ratio=e.hpLog-e.maxHpLog;e.maxHpLog=boss.maxHpLog+LG(.25);e.hpLog=e.maxHpLog+Math.min(0,ratio);}delete e.guardEngagedAt;}
 }
 let endlessContinuing=false;
 async function continueEndlessRun(retreat){
@@ -2178,7 +2233,7 @@ $('deleteSave').onclick=async()=>{if(run)return;if(!await confirmGame('セーブ
 document.addEventListener('pointerdown',()=>{if(!audio||audio.state!=='running')initAudio()});document.addEventListener('keydown',()=>{if(!audio||audio.state!=='running')initAudio()});document.addEventListener('visibilitychange',()=>musicTick());
 
 
-const MODES={normal:{name:'通常探索',desc:'5分で最終ボス出現・撃破でクリア。経験値倍率は全モード共通。全5章。装備込みのHPが基礎値の2倍を超えると伸びが緩やかになります。中ボスを倒すと次の雑魚敵が強化されます。初回踏破で次の章を解放するストーリーモード。'},rush:{name:'ボスラッシュ',desc:'ボス10連戦。開始時9回強化、ボス経験値4倍・経験値と装備は直接回収。撃破で奈落倍率が上昇。制限時間なし。'},survival:{name:'無限サバイバル',desc:'10分以降も敵とボスが出現。深度40上限。5分ごとに到達報酬、10分以降は敵HP・攻撃が段階強化され、継続回復にも逓減がかかる。20分以降は討伐停滞で追跡圧力が上昇、討伐再開で低下。死亡・撤退まで。'},depth:{name:'無限奈落',desc:'全5章の敵が混在する専用ダンジョン。制限時間・深度上限なし。通常敵の討伐30点（一撃1点・複数撃0.25点）かつ一撃20体でボス出現。突破ボス撃破で深度4ずつ進行（初回は深度4）。敵HPはプレイヤー火力と深度で波ごとに設定し、波の途中では固定。成長して無双を達成し、強敵に挑戦。奈落の守衛は初撃から20〜28秒の撃破制限。5回目ごとに最終ボス級。深層ほど装備の性能・レア抽選・経験値・魂獲得量が増加。深度20ごとに魂と装備1個を直接獲得。時間経過による回復制限・追跡圧力なし。奈落倍率は全モード共通。敵出現頻度は深度に連動。深度120以降はさらに敵強化。死亡・撤退で確定する今周期の深度が超越条件。'},farm:{name:'財宝探索',desc:'全5章の敵が混在する専用ダンジョン。5分で最終ボス出現・撃破でクリア。幸運+2、宝箱25秒間隔・装備2倍、エリート増加。確定済みの無限奈落最高深度に記録ボーナス（深度5につき+1、最大+24）。レア抽選・特殊能力・追加装備率を強化。通常スキンのドロップ率2倍（黄金皇帝は従来通り）。'},challenge:{name:'高難度チャレンジ',desc:'5分で最終ボス出現・撃破でクリア。敵HPの基準倍率が10倍から100倍へ上昇・攻撃力1.15倍（段階調整あり）。通常とは別の記録。'},gauntlet:{name:'奈落の王座（20連戦）',desc:'10連戦クリア後解放。ボス20連戦、開始時15回強化、経験値と装備は直接回収。5体ごとに強敵と到達報酬。制限時間なし。'},nightmare:{name:'絶望の試練',desc:'全5章の敵が混在する専用ダンジョン。通常探索クリア後解放。敵の強さはランクと戦闘段階で固定。ランクごとに段階強化。装備深度はランクごとに+8。全モードで超越1回につき攻撃倍率が100倍。未踏破ランクの最終ボスは交戦から18秒かけてダメージ制限が解除されます。永続強化・超越・スキルツリー・装備で主人公を強化。極端に高い装備火力は伸びが緩やかになります。装備HPの伸びは通常探索と同様に緩やかになり。装備深度ボーナスは確定記録10につき+1（最大+12）。5分以降、ボスが残っていなければ最終ボス出現。制限時間8分。クリアで次ランク解放。'}};
+const MODES={normal:{name:'通常探索',desc:'5分で最終ボス出現・撃破でクリア。経験値倍率は全モード共通。全5章。装備込みのHPが基礎値の2倍を超えると伸びが緩やかになります。中ボスを倒すと次の雑魚敵が強化されます。初回踏破で次の章を解放するストーリーモード。'},rush:{name:'ボスラッシュ',desc:'ボス10連戦。開始時9回強化、ボス経験値4倍・経験値と装備は直接回収。撃破で奈落倍率が上昇。制限時間なし。'},survival:{name:'無限サバイバル',desc:'10分以降も敵とボスが出現。深度40上限。5分ごとに到達報酬、10分以降は敵HP・攻撃が段階強化され、継続回復にも逓減がかかる。20分以降は討伐停滞で追跡圧力が上昇、討伐再開で低下。死亡・撤退まで。'},depth:{name:'無限奈落',desc:'全5章の敵が混在する専用ダンジョン。制限時間・深度上限なし。通常敵の討伐25点（一撃1点・複数撃0.25点）かつ一撃16体でボス出現。突破ボス撃破で深度4ずつ進行（初回は深度4）。敵HPはプレイヤー火力と深度で波ごとに設定し、波の途中では固定。成長して無双を達成し、強敵に挑戦。奈落の守衛は初撃から15〜22秒の撃破制限。5回目ごとに最終ボス級。深層ほど装備の性能・レア抽選・経験値・魂獲得量が増加。深度20ごとに魂と装備1個を直接獲得。時間経過による回復制限・追跡圧力なし。奈落倍率は全モード共通。敵出現頻度は深度に連動。深度120以降はさらに敵強化。死亡・撤退で確定する今周期の深度が超越条件。'},farm:{name:'財宝探索',desc:'全5章の敵が混在する専用ダンジョン。5分で最終ボス出現・撃破でクリア。幸運+2、宝箱25秒間隔・装備2倍、エリート増加。確定済みの無限奈落最高深度に記録ボーナス（深度5につき+1、最大+24）。レア抽選・特殊能力・追加装備率を強化。通常スキンのドロップ率2倍（黄金皇帝は従来通り）。'},challenge:{name:'高難度チャレンジ',desc:'5分で最終ボス出現・撃破でクリア。敵HPの基準倍率が10倍から100倍へ上昇・攻撃力1.15倍（段階調整あり）。通常とは別の記録。'},gauntlet:{name:'奈落の王座（20連戦）',desc:'10連戦クリア後解放。ボス20連戦、開始時15回強化、経験値と装備は直接回収。5体ごとに強敵と到達報酬。制限時間なし。'},nightmare:{name:'絶望の試練',desc:'全5章の敵が混在する専用ダンジョン。通常探索クリア後解放。敵の強さはランクと戦闘段階で固定。ランクごとに段階強化。装備深度はランクごとに+8。全モードで超越1回につき攻撃倍率が100倍。未踏破ランクの最終ボスは交戦から18秒かけてダメージ制限が解除されます。永続強化・超越・スキルツリー・装備で主人公を強化。極端に高い装備火力は伸びが緩やかになります。装備HPの伸びは通常探索と同様に緩やかになり。装備深度ボーナスは確定記録10につき+1（最大+12）。5分以降、ボスが残っていなければ最終ボス出現。制限時間8分。クリアで次ランク解放。'}};
 const ACTIVE_MODES=Object.freeze(['normal','depth','nightmare']);
 const LEGACY_MODES=Object.freeze(['farm','rush','survival','challenge','gauntlet','fast']);
 const ACH=[['first','奈落の踏破者',()=>save.clears>=1,'通常探索を1回クリア'],['five','五界の征服者',()=>save.dungeonProgress.every(x=>x.cleared>=1),'5ダンジョンを踏破'],['tier','深淵の王',()=>save.dungeonProgress.some(x=>x.cleared>=10)||(save.dungeonProgress.every(x=>x.cleared>=1)&&save.clears>=10),'全5章を踏破し通常探索を累計10回クリア（旧難易度10踏破も対象）'],['rebirth','輪廻の旅人',()=>save.asc.rebirth>=1,'旧成長システムの記念実績'],['trans','超越者',()=>save.asc.transcend>=1,'超越1回'],['fast','閃光の冒険者',()=>save.endgame.clears.fast>=1||save.endgame.clears.normal>=3,'通常探索を3回クリア（旧高速探索クリア済みも対象）'],['rush','王殺し',()=>save.endgame.clears.rush>=1||save.endgame.best.depth.bosses>=10,'無限奈落でボス10体撃破（旧ボスラッシュクリアも対象）'],['farm','財宝の探求者',()=>save.endgame.clears.farm>=1||save.endgame.best.depth.depth>=40,'無限奈落で深度40到達（旧財宝探索クリアも対象）'],['challenge','絶望の克服者',()=>save.endgame.clears.challenge>=1||save.endgame.clears.nightmare>=1,'絶望の試練をクリア（旧チャレンジクリアも対象）'],['survive','不滅の生存者',()=>Math.max(save.endgame.best.survival.time,save.endgame.best.depth.time)>=1200,'無限奈落で20分生存（旧記録も対象）'],['depth','深度の開拓者',()=>save.endgame.best.depth.depth>=100,'無限奈落 深度100到達'],['kill','万魔の狩人',()=>save.endgame.kills>=10000,'累計1万体撃破（v0.7以降）'],['d15','破壊者',()=>endPeak()>=15,'最大一撃1.0e+15'],['d100','世界崩壊',()=>endPeak()>=100,'最大一撃1.0e+100'],['d1000','無限の化身',()=>endPeak()>=1000,'最大一撃1.0e+1000'],['gauntlet','王座の簒奪者',()=>save.endgame.clears.gauntlet>=1||save.endgame.best.depth.bosses>=20,'無限奈落でボス20体撃破（旧王座クリアも対象）'],['nightmare','絶望を砕く者',()=>save.endgame.clears.nightmare>=1,'絶望の試練をクリア'],['survive30','永夜の生存者',()=>Math.max(save.endgame.best.survival.time,save.endgame.best.depth.time)>=1800,'無限奈落30分生存（旧記録も対象）'],['depth200','奈落の果て',()=>save.endgame.best.depth.depth>=200,'無限奈落 深度200到達'],
@@ -2719,7 +2774,7 @@ let growthLessonStep=0,growthLessonFromBattle=false,growthLessonDone=[];
 function openGrowthLesson(fromBattle=false){if(run||hasEndlessSuspend())return;growthLessonFromBattle=fromBattle;growthLessonStep=0;growthLessonDone=[];renderGrowthLesson();}
 function renderGrowthLesson(){
  setState('growthLesson');const step=growthLessonStep,box=$('growthLessonPractice'),feedback=$('growthLessonFeedback');box.replaceChildren();feedback.textContent=growthLessonDone[step]?'練習済みです。':'';
- const pages=[['装備・レアリティ','装備の色とレアリティを確認し、練習用の武器を装着しましょう。実際の装備性能はレア度だけでなく能力・固有効果でも変わります。'],['職業・初期武器','職業によって得意な戦い方が異なります。初期武器は職業のおすすめも参考にしましょう。'],['永続強化','魂を使い、探索をまたいで基礎能力を強化します。＋10は10段階分の費用が必要です。'],['スキルツリー','熟練度で得たSPを使ってスキルを習得します。前提スキルが必要なものもあります。'],['無限奈落','通常敵の討伐30点（一撃1点、複数撃0.25点）かつ一撃20体でボスが出現し、撃破すると深度が4進みます。敵HPは火力と深度で波ごとに固定されます。撤退・死亡で記録を確定します。'],['超越','指定の確定深度と魂・素材を満たすと超越できます。基礎強化上限が上がり、今周期の深度がリセットされます。']];
+ const pages=[['装備・レアリティ','装備の色とレアリティを確認し、練習用の武器を装着しましょう。実際の装備性能はレア度だけでなく能力・固有効果でも変わります。'],['職業・初期武器','職業によって得意な戦い方が異なります。初期武器は職業のおすすめも参考にしましょう。'],['永続強化','魂を使い、探索をまたいで基礎能力を強化します。＋10は10段階分の費用が必要です。'],['スキルツリー','熟練度で得たSPを使ってスキルを習得します。前提スキルが必要なものもあります。'],['無限奈落','通常敵の討伐25点（一撃1点、複数撃0.25点）かつ一撃16体でボスが出現し、撃破すると深度が4進みます。敵HPは火力と深度で波ごとに固定されます。撤退・死亡で記録を確定します。'],['超越','指定の確定深度と魂・素材を満たすと超越できます。基礎強化上限が上がり、今周期の深度がリセットされます。']];
  $('growthLessonTitle').textContent=(step+1)+' / '+pages.length+'　'+pages[step][0];$('growthLessonText').textContent=pages[step][1];
  function complete(msg){growthLessonDone[step]=true;feedback.textContent=msg;$('growthLessonNext').disabled=false;}
  function button(text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=fn;box.append(b);return b;}
@@ -2727,7 +2782,7 @@ function renderGrowthLesson(){
  if(step===1){for(const [id,j] of Object.entries(JOBS)){button((j.name||id)+' を選択',()=>complete('職業を選択しました。拠点の職業画面で変更できます。'));}}
  if(step===2){const c=metaCost(0);button('攻撃力 Lv.0 → 1（魂 '+c.souls+' / G '+c.gold+'）',()=>complete('強化完了！ 基礎攻撃力が上がりました。'));}
  if(step===3){const n=HERO_NODES.find(n=>!n.reqs.length);button(n.name+' を習得（1 SP）',()=>complete('習得完了！ 練習用SPを1消費しました。'));}
- if(step===4){button('討伐ポイント30 → ボス撃破を体験',()=>complete('深度が4上昇しました。実戦ではボスを倒して深度を進めます。'));}
+ if(step===4){button('討伐ポイント25 → ボス撃破を体験',()=>complete('深度が4上昇しました。実戦ではボスを倒して深度を進めます。'));}
  if(step===5){const a={...save.asc,transcend:0};button('初回超越の条件を確認',()=>complete('確定深度 '+ascDepthTarget('transcend',a)+'・魂 1500。超越は本編で条件を満たして実行してください。'));}
  $('growthLessonNext').disabled=!growthLessonDone[step];$('growthLessonNext').textContent=step===pages.length-1?'チュートリアル修了':'次へ';$('growthLessonPrev').disabled=step===0;
 }
