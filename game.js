@@ -1088,7 +1088,9 @@ function tickPursuit(r){
  if(old>0&&r.pursuit===0)toast('奈落の追跡：解除');
 }
 function pursuitMoveSpeed(e,r,slow,pace){
- let original=e.speed*slow*pace;if(trialActive(r)){const n=Math.max(1,r.trialRank||1),ps=r.p.s.speed*(1+r.p.up.speed*.1),ratio=e.boss?.62:e.elite?.60:.45;original=Math.max(original,ps*Math.min(.94,ratio+.062*Math.log2(n)+.07*Math.max(0,1-Math.log2(n)/Math.log2(5)))*slow*pace); }const q=pursuitPressure(r),high=Math.max(highRankThreat(r),specialRankThreat(r));if(high>0&&(e.boss||e.elite)){const ps=r.p.s.speed*(1+r.p.up.speed*.1);original=Math.max(original,ps*(e.boss?.40+.30*high:.35+.23*high)*slow*pace);}if(!q)return original;
+ let original=e.speed*slow*pace;
+ // Nightmare uses the same movement rules as normal exploration. Rank still controls durability and damage.
+ const q=pursuitPressure(r),high=r.mode==='nightmare'?(!r.training?clamp(((r.ascRank||0)-5)/55,0,1):0):Math.max(highRankThreat(r),specialRankThreat(r));if(high>0&&(e.boss||e.elite)){const ps=r.p.s.speed*(1+r.p.up.speed*.1);original=Math.max(original,ps*(e.boss?.40+.30*high:.35+.23*high)*slow*pace);}if(!q)return original;
  const playerSpeed=r.p.s.speed*(1+r.p.up.speed*.1);
  // Elites and bosses can catch a fleeing player at maximum pressure; control effects still reduce speed.
  const hunter=e.boss||e.elite,ratio=hunter?1.32:1.08;
