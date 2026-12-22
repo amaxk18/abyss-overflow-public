@@ -1088,6 +1088,9 @@ function tickPursuit(r){
  if(old>0&&r.pursuit===0)toast('奈落の追跡：解除');
 }
 function pursuitMoveSpeed(e,r,slow,pace){
+ // In Despair Trial, mooks and elites are deliberately slower than normal.
+ // Retain their original stop/start and lunge multipliers without tracking player speed.
+ if(r.mode==='nightmare'&&!r.training&&!r.lesson&&!e.boss)return e.speed*slow*.80*pace;
  let original=e.speed*slow*pace;
  // Nightmare uses the same movement rules as normal exploration. Rank still controls durability and damage.
  const q=pursuitPressure(r),high=r.mode==='nightmare'?(!r.training?clamp(((r.ascRank||0)-5)/55,0,1):0):Math.max(highRankThreat(r),specialRankThreat(r));if(high>0&&(e.boss||e.elite)){const ps=r.p.s.speed*(1+r.p.up.speed*.1);original=Math.max(original,ps*(e.boss?.40+.30*high:.35+.23*high)*slow*pace);}if(!q)return original;
